@@ -1,23 +1,53 @@
 const express = require('express');
-const fs = require('fs');
-const path = require('path');
 const router = express.Router();
-const DATA_PATH = path.join(__dirname, '../../data/items.json');
+const { readData, getFileModificationTime } = require('../utils/file');
+
+// Simple cache for stats data, can be replaced with Redis or other cache
+let statsCache = {
+  data: null,
+  fileModTime: null,
+  lastCalculated: null
+};
 
 // GET /api/stats
-router.get('/', (req, res, next) => {
-  fs.readFile(DATA_PATH, (err, raw) => {
-    if (err) return next(err);
-
-    const items = JSON.parse(raw);
-    // Intentional heavy CPU calculation
+router.get('/', async (req, res, next) => {
+  try {
+    const currentModTime = await getFileModificationTime();
+    
+    // Check if cache is valid
+    if (statsCache.data && 
+        statsCache.fileModTime === currentModTime && 
+        statsCache.lastCalculated) {
+      
+      console.log('Returning cached stats');
+      return res.json({
+        stats: statsCache.data,
+        hasBeenCalculated: false
+      });
+    }
+    
+    // Cache is invalid or doesn't exist, recalculate
+    console.log('Calculating fresh stats');
+    const items = await readData();
     const stats = {
       total: items.length,
       averagePrice: items.reduce((acc, cur) => acc + cur.price, 0) / items.length
     };
-
-    res.json(stats);
-  });
+    
+    // Update cache
+    statsCache = {
+      data: stats,
+      fileModTime: currentModTime,
+      lastCalculated: new Date()
+    };
+    
+    res.json({
+      stats,
+      hasBeenCalculated: true
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;
