@@ -1,32 +1,56 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useData } from '../state/DataContext';
 import { Link } from 'react-router-dom';
+import useDebounce from '../hooks/useDebounce';
+
+const PAGE_SIZE = 10;
 
 function Items() {
-  const { items, fetchItems } = useData();
+  const { items, pagination, fetchItems } = useData();
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 500);
 
   useEffect(() => {
     const abortController = new AbortController();
 
     // Intentional bug: setState called after component unmount if request is slow
-    fetchItems(abortController.signal).catch(console.error);
+    fetchItems({signal: abortController.signal, page, limit: PAGE_SIZE, search: debouncedSearch}).catch(console.error);
 
     // Clean‑up to avoid memory leak (candidate should implement)
     return () => {
       abortController.abort();
     };
-  }, [fetchItems]);
+  }, [fetchItems, page, debouncedSearch]);
 
   if (!items.length) return <p>Loading...</p>;
 
   return (
-    <ul>
+    <div>
+      <input type="text" value={search} onChange={e => setSearch(e.target.value)} />
+      <ul>
       {items.map(item => (
         <li key={item.id}>
           <Link to={'/items/' + item.id}>{item.name}</Link>
         </li>
       ))}
     </ul>
+    <div>
+      <button 
+        onClick={() => setPage(page - 1)} 
+        disabled={!pagination.hasPrev}
+      >
+        Previous
+      </button>
+      <span>Page {page} of {Math.ceil(pagination.total / PAGE_SIZE)}</span>
+      <button 
+        onClick={() => setPage(page + 1)} 
+        disabled={!pagination.hasNext}
+      >
+        Next
+      </button>
+    </div>
+    </div>
   );
 }
 

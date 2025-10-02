@@ -14,19 +14,35 @@ function readData() {
 router.get('/', (req, res, next) => {
   try {
     const data = readData();
-    const { limit, q } = req.query;
+    const { page, limit, q } = req.query;
     let results = data;
+    let total = results.length;
 
     if (q) {
       // Simple substring search (sub‑optimal)
       results = results.filter(item => item.name.toLowerCase().includes(q.toLowerCase()));
+      total = results.length;
     }
 
-    if (limit) {
-      results = results.slice(0, parseInt(limit));
+    if (page && limit) {
+      const startIndex = (page - 1) * limit;
+      const endIndex = page * limit;
+      results = results.slice(startIndex, endIndex);
+      
+      const hasNext = endIndex < total;
+      const hasPrev = page > 1;
+      
+      res.json({
+        items: results, 
+        total: total, 
+        hasNext: hasNext,
+        hasPrev: hasPrev,
+        page: parseInt(page),
+        limit: parseInt(limit)
+      });
+    } else {
+      res.json({items: results, total: total, hasNext: false, hasPrev: false});
     }
-
-    res.json(results);
   } catch (err) {
     next(err);
   }
