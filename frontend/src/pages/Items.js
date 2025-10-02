@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useData } from '../state/DataContext';
 import { RowComponent } from '../components/RowComponent';
 import { List } from "react-window";
@@ -11,9 +11,16 @@ function Items() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 500);
+  const lastAbortSignal = useRef();
+
 
   useEffect(() => {
+    if (lastAbortSignal.current) {
+      lastAbortSignal.current.abort();
+    }
+
     const abortController = new AbortController();
+    lastAbortSignal.current = abortController;
 
     // Intentional bug: setState called after component unmount if request is slow
     fetchItems({ signal: abortController.signal, page, limit: PAGE_SIZE, search: debouncedSearch }).catch(console.error);

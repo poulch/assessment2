@@ -3,6 +3,10 @@ const router = express.Router();
 const { readData, writeData } = require('../utils/file');
 
 
+const sleep = () => new Promise((res) => {
+  setTimeout(res, 2000)
+});
+
 // GET /api/items
 router.get('/', async (req, res, next) => {
   try {
@@ -24,6 +28,8 @@ router.get('/', async (req, res, next) => {
       
       const hasNext = endIndex < total;
       const hasPrev = page > 1;
+
+      await sleep();
       
       res.json({
         items: results, 
